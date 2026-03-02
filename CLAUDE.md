@@ -6,6 +6,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Python/tkinter GUI application for controlling a **Sony SRG-120GH** PTZ camera over a serial COM port using the **VISCA protocol** (9600 baud). Used in a church setting with 6 named preset positions.
 
+This is a rewrite of a previous .NET 4.6.1 binary (`controller.exe`) that stopped launching after a Windows 11 upgrade. The Python version replaces it entirely.
+
+GitHub repo: https://github.com/sccavroom/camera-control
+
+## Preset names (church use)
+
+| # | Default name | Scene |
+|---|-------------|-------|
+| 1 | 全景 | Panoramic |
+| 2 | 讲台+投影 | Podium + projection |
+| 3 | 讲台 | Podium |
+| 4 | 讲台+翻译 | Podium + interpreter |
+| 5 | 圣餐 | Communion |
+| 6 | 浸池 | Baptismal pool |
+
+Names are user-editable (double-click a preset button) and saved to `config.json`.
+
+## Serial debugging
+
+The original `串口调试助手/WPFSerialAssistant.exe` (Windows, .NET 4.5) is still in the folder and useful for sending raw VISCA hex commands to the camera to test the connection independently of this app. Last used command: `81 09 06 12 FF` (pan/tilt position inquiry).
+
 ## Running the app
 
 ```
