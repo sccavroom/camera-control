@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Camera Control – SRG-120GH</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    .app {
+      width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    h1 {
+      font-size: 15px;
+      font-weight: bold;
+      text-align: center;
+      color: #a0c4ff;
+      letter-spacing: 0.5px;
+    }
+
+    .card {
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #7090c0;
+      margin-bottom: 10px;
+    }
+
+    /* Connection */
+    .conn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conn-btn {
+      flex: 1;
+      padding: 8px 0;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #0f3460;
+      color: #a0c4ff;
+      transition: background 0.15s;
+    }
+    .conn-btn:hover { background: #1a5276; }
+    .conn-btn.connected { background: #1e8449; color: #fff; }
+    .conn-btn.connected:hover { background: #196f3d; }
+
+    /* PTZ grid */
+    .ptz-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .ptz-btn, .zoom-btn {
+      padding: 10px 0;
+      border: none;
+      border-radius: 6px;
+      font-size: 18px;
+      cursor: pointer;
+      background: #0f3460;
+      color: #c0d8ff;
+      user-select: none;
+      transition: background 0.1s, transform 0.05s;
+    }
+    .ptz-btn:hover, .zoom-btn:hover { background: #1a4a80; }
+    .ptz-btn:active, .zoom-btn:active { transform: scale(0.95); }
+
+    .ptz-btn.stop {
+      background: #922b21;
+      color: #fff;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .ptz-btn.stop:hover { background: #c0392b; }
+
+    .ptz-btn.home {
+      font-size: 14px;
+    }
+
+    .zoom-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .zoom-btn {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    /* Speed */
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .speed-row label {
+      font-size: 12px;
+      white-space: nowrap;
+      color: #7090c0;
+    }
+    .speed-row input[type=range] {
+      flex: 1;
+      accent-color: #3a7bd5;
+    }
+    .speed-val {
+      font-size: 12px;
+      width: 20px;
+      text-align: right;
+      color: #a0c4ff;
+    }
+
+    /* Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      padding: 9px 4px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #1a4a90;
+      color: #fff;
+      user-select: none;
+      transition: background 0.1s;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .preset-btn:hover { background: #2563c4; }
+    .preset-btn:active { background: #1a3a70; }
+
+    /* Status */
+    .status {
+      font-size: 11px;
+      color: #7090c0;
+      background: #0d1b30;
+      border-radius: 4px;
+      padding: 5px 8px;
+      min-height: 24px;
+    }
+
+    .hint {
+      font-size: 10px;
+      color: #4a6080;
+      text-align: center;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 10px;
+      padding: 20px;
+      width: 280px;
+    }
+    .modal h2 { font-size: 14px; margin-bottom: 12px; color: #a0c4ff; }
+    .modal p { font-size: 12px; color: #aaa; margin-bottom: 14px; }
+    .modal input[type=text] {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #0d1b30;
+      color: #e0e0e0;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    .modal-btns button {
+      padding: 7px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-cancel { background: #333; color: #aaa; }
+    .btn-cancel:hover { background: #444; }
+    .btn-ok { background: #1a4a90; color: #fff; }
+    .btn-ok:hover { background: #2563c4; }
+    .btn-danger { background: #922b21; color: #fff; }
+    .btn-danger:hover { background: #c0392b; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <h1>Camera Control – SRG-120GH</h1>
+
+  <!-- Connection -->
+  <div class="card">
+    <div class="card-title">Connection</div>
+    <div class="conn-row">
+      <button class="conn-btn" id="connBtn" onclick="toggleConnect()">Connect to Camera</button>
+    </div>
+    <div style="margin-top:6px; font-size:11px; color:#4a6080;">
+      Requires Chrome or Edge. Camera must be connected via USB-to-serial adapter.
+    </div>
+  </div>
+
+  <!-- PTZ Control -->
+  <div class="card">
+    <div class="card-title">PTZ Control</div>
+    <div class="ptz-grid">
+      <button class="ptz-btn home" id="homeBtn" onclick="sendHome()">&#8962; Home</button>
+      <button class="ptz-btn" id="upBtn">&#9650;</button>
+      <div></div>
+      <button class="ptz-btn" id="leftBtn">&#9664;</button>
+      <button class="ptz-btn stop" id="stopBtn" onclick="sendStop()">&#9632; Stop</button>
+      <button class="ptz-btn" id="rightBtn">&#9654;</button>
+      <div></div>
+      <button class="ptz-btn" id="downBtn">&#9660;</button>
+      <div></div>
+    </div>
+
+    <div class="zoom-row">
+      <button class="zoom-btn" id="zoomInBtn">Zoom In +</button>
+      <button class="zoom-btn" id="zoomOutBtn">Zoom Out −</button>
+    </div>
+
+    <div class="speed-row">
+      <label>Speed:</label>
+      <input type="range" id="speedSlider" min="1" max="24" value="12"
+             oninput="document.getElementById('speedVal').textContent=this.value; saveConfig()">
+      <span class="speed-val" id="speedVal">12</span>
+      <label style="margin-left:4px;">Slow→Fast</label>
+    </div>
+  </div>
+
+  <!-- Presets -->
+  <div class="card">
+    <div class="card-title">Presets &nbsp;
+      <span style="font-weight:normal; text-transform:none; letter-spacing:0;">
+        click=recall &nbsp; right-click=save &nbsp; double-click=rename
+      </span>
+    </div>
+    <div class="preset-grid" id="presetGrid"></div>
+  </div>
+
+  <!-- Status -->
+  <div class="status" id="status">Not connected</div>
+
+  <div class="hint">
+    &#8592; &#8593; &#8594; &#8595; pan &nbsp;|&nbsp; W / S zoom &nbsp;|&nbsp; Space stop &nbsp;|&nbsp; 1–6 recall preset
+  </div>
+</div>
+
+<!-- Rename Modal -->
+<div class="modal-overlay" id="renameModal">
+  <div class="modal">
+    <h2>Rename Preset</h2>
+    <input type="text" id="renameInput" maxlength="30">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('renameModal')">Cancel</button>
+      <button class="btn-ok" id="renameOkBtn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Save Confirm Modal -->
+<div class="modal-overlay" id="saveModal">
+  <div class="modal">
+    <h2>Save Preset</h2>
+    <p id="saveModalMsg"></p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('saveModal')">Cancel</button>
+      <button class="btn-danger" id="saveOkBtn">Overwrite</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── VISCA command builder ─────────────────────────────────────────────────────
+
+const PAN_DIR  = { left: 0x01, right: 0x02, up: 0x03,  down: 0x03, stop: 0x03 };
+const TILT_DIR = { up: 0x01,   down: 0x02,  left: 0x03, right: 0x03, stop: 0x03 };
+
+function viscaPanTilt(direction, panSpeed = 0x10, tiltSpeed = 0x10) {
+  const d = direction.toLowerCase();
+  if (d === 'stop') { panSpeed = 0; tiltSpeed = 0; }
+  return new Uint8Array([0x81, 0x01, 0x06, 0x01, panSpeed, tiltSpeed, PAN_DIR[d], TILT_DIR[d], 0xFF]);
+}
+
+function viscaZoom(direction, speed = 5) {
+  const d = direction.toLowerCase();
+  speed = Math.max(0, Math.min(7, speed));
+  if (d === 'in')  return new Uint8Array([0x81, 0x01, 0x04, 0x07, 0x20 | speed, 0xFF]);
+  if (d === 'out') return new Uint8Array([0x81, 0x01, 0x04, 0x07, 0x30 | speed, 0xFF]);
+  return new Uint8Array([0x81, 0x01, 0x04, 0x07, 0x00, 0xFF]);
+}
+
+function viscaHome() {
+  return new Uint8Array([0x81, 0x01, 0x06, 0x04, 0xFF]);
+}
+
+function viscaPresetRecall(index) {
+  return new Uint8Array([0x81, 0x01, 0x04, 0x3F, 0x02, index & 0x0F, 0xFF]);
+}
+
+function viscaPresetSave(index) {
+  return new Uint8Array([0x81, 0x01, 0x04, 0x3F, 0x01, index & 0x0F, 0xFF]);
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+
+let port = null;
+let writer = null;
+const ptzPressed  = new Set();
+const zoomPressed = new Set();
+
+const DEFAULT_PRESET_NAMES = ['全景', '讲台+投影', '讲台', '讲台+翻译', '圣餐', '浸池'];
+
+function loadConfig() {
+  try {
+    const raw = localStorage.getItem('cameraControlConfig');
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return { presetNames: [...DEFAULT_PRESET_NAMES], speed: 12 };
+}
+
+function saveConfig() {
+  const cfg = {
+    presetNames: presetNames.slice(),
+    speed: parseInt(document.getElementById('speedSlider').value),
+  };
+  localStorage.setItem('cameraControlConfig', JSON.stringify(cfg));
+}
+
+const cfg = loadConfig();
+const presetNames = cfg.presetNames.length === 6
+  ? cfg.presetNames
+  : [...DEFAULT_PRESET_NAMES];
+
+// ── Serial ────────────────────────────────────────────────────────────────────
+
+async function toggleConnect() {
+  if (port) {
+    await disconnect();
+    return;
+  }
+  if (!('serial' in navigator)) {
+    setStatus('Web Serial API not supported. Use Chrome or Edge.');
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600 });
+    writer = port.writable.getWriter();
+    document.getElementById('connBtn').textContent = 'Disconnect';
+    document.getElementById('connBtn').classList.add('connected');
+    setStatus('Connected');
+  } catch (e) {
+    port = null;
+    writer = null;
+    setStatus('Connection failed: ' + e.message);
+  }
+}
+
+async function disconnect() {
+  try {
+    if (writer) { writer.releaseLock(); writer = null; }
+    if (port)   { await port.close();   port = null;   }
+  } catch (_) {}
+  document.getElementById('connBtn').textContent = 'Connect to Camera';
+  document.getElementById('connBtn').classList.remove('connected');
+  setStatus('Disconnected');
+}
+
+async function send(cmd) {
+  if (!writer) { setStatus('Not connected — connect first.'); return; }
+  try {
+    await writer.write(cmd);
+  } catch (e) {
+    setStatus('Send error: ' + e.message);
+  }
+}
+
+// ── Speeds ────────────────────────────────────────────────────────────────────
+
+function panSpeed()  { return parseInt(document.getElementById('speedSlider').value); }
+function tiltSpeed() { return Math.max(1, Math.floor(panSpeed() * 23 / 24)); }
+function zoomSpeed() { return Math.max(1, Math.min(7, Math.floor(panSpeed() / 4))); }
+
+// ── Camera actions ────────────────────────────────────────────────────────────
+
+function ptzStart(dir)  { send(viscaPanTilt(dir, panSpeed(), tiltSpeed())); }
+function ptzStop()      { ptzPressed.clear(); send(viscaPanTilt('stop')); }
+function zoomStart(dir) { send(viscaZoom(dir, zoomSpeed())); }
+function zoomStop()     { zoomPressed.clear(); send(viscaZoom('stop')); }
+
+function sendHome() {
+  send(viscaHome());
+  setStatus('Moving to home position');
+}
+
+function sendStop() { ptzStop(); zoomStop(); }
+
+function recallPreset(i) {
+  send(viscaPresetRecall(i));
+  setStatus(`Recalled preset ${i + 1}: ${presetNames[i]}`);
+}
+
+// ── Preset buttons ────────────────────────────────────────────────────────────
+
+function buildPresetButtons() {
+  const grid = document.getElementById('presetGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.id = `preset${i}`;
+    btn.textContent = presetNames[i];
+    btn.title = `Click: recall  |  Right-click: save  |  Double-click: rename`;
+    btn.addEventListener('click', () => recallPreset(i));
+    btn.addEventListener('contextmenu', e => { e.preventDefault(); openSaveModal(i); });
+    btn.addEventListener('dblclick', e => { e.preventDefault(); openRenameModal(i); });
+    grid.appendChild(btn);
+  }
+}
+
+function updatePresetButton(i) {
+  const btn = document.getElementById(`preset${i}`);
+  if (btn) btn.textContent = presetNames[i];
+}
+
+// ── Rename modal ──────────────────────────────────────────────────────────────
+
+let _renameIndex = -1;
+
+function openRenameModal(i) {
+  _renameIndex = i;
+  const input = document.getElementById('renameInput');
+  input.value = presetNames[i];
+  document.getElementById('renameModal').classList.add('open');
+  setTimeout(() => { input.focus(); input.select(); }, 50);
+}
+
+document.getElementById('renameOkBtn').addEventListener('click', () => {
+  const val = document.getElementById('renameInput').value.trim();
+  if (val && _renameIndex >= 0) {
+    presetNames[_renameIndex] = val;
+    updatePresetButton(_renameIndex);
+    saveConfig();
+    setStatus(`Preset ${_renameIndex + 1} renamed to '${val}'`);
+  }
+  closeModal('renameModal');
+});
+
+document.getElementById('renameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('renameOkBtn').click();
+  if (e.key === 'Escape') closeModal('renameModal');
+});
+
+// ── Save modal ────────────────────────────────────────────────────────────────
+
+let _saveIndex = -1;
+
+function openSaveModal(i) {
+  _saveIndex = i;
+  document.getElementById('saveModalMsg').textContent =
+    `Overwrite preset ${i + 1} (${presetNames[i]}) with the current camera position?`;
+  document.getElementById('saveModal').classList.add('open');
+}
+
+document.getElementById('saveOkBtn').addEventListener('click', () => {
+  if (_saveIndex >= 0) {
+    send(viscaPresetSave(_saveIndex));
+    setStatus(`Saved preset ${_saveIndex + 1}: ${presetNames[_saveIndex]}`);
+  }
+  closeModal('saveModal');
+});
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+// ── Hold buttons (PTZ + Zoom) ─────────────────────────────────────────────────
+
+function bindHoldButton(id, onPress, onRelease) {
+  const btn = document.getElementById(id);
+  btn.addEventListener('mousedown',  e => { if (e.button === 0) onPress(); });
+  btn.addEventListener('mouseup',    () => onRelease());
+  btn.addEventListener('mouseleave', () => onRelease());
+  btn.addEventListener('touchstart', e => { e.preventDefault(); onPress(); }, { passive: false });
+  btn.addEventListener('touchend',   e => { e.preventDefault(); onRelease(); }, { passive: false });
+}
+
+bindHoldButton('upBtn',      () => ptzStart('up'),    ptzStop);
+bindHoldButton('downBtn',    () => ptzStart('down'),  ptzStop);
+bindHoldButton('leftBtn',    () => ptzStart('left'),  ptzStop);
+bindHoldButton('rightBtn',   () => ptzStart('right'), ptzStop);
+bindHoldButton('zoomInBtn',  () => zoomStart('in'),   zoomStop);
+bindHoldButton('zoomOutBtn', () => zoomStart('out'),  zoomStop);
+
+// ── Keyboard ──────────────────────────────────────────────────────────────────
+
+const PTZ_KEYS  = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const ZOOM_KEYS = { w: 'in', W: 'in', s: 'out', S: 'out' };
+
+document.addEventListener('keydown', e => {
+  // Don't fire when typing in an input
+  if (e.target.tagName === 'INPUT') return;
+
+  if (PTZ_KEYS[e.key]) {
+    e.preventDefault();
+    const dir = PTZ_KEYS[e.key];
+    if (!ptzPressed.has(dir)) {
+      ptzPressed.add(dir);
+      ptzStart(dir);
+    }
+    return;
+  }
+  if (ZOOM_KEYS[e.key]) {
+    e.preventDefault();
+    const dir = ZOOM_KEYS[e.key];
+    if (!zoomPressed.has(dir)) {
+      zoomPressed.add(dir);
+      zoomStart(dir);
+    }
+    return;
+  }
+  if (e.key === ' ') { e.preventDefault(); sendStop(); return; }
+
+  const n = parseInt(e.key);
+  if (n >= 1 && n <= 6) recallPreset(n - 1);
+});
+
+document.addEventListener('keyup', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (PTZ_KEYS[e.key]) {
+    const dir = PTZ_KEYS[e.key];
+    ptzPressed.delete(dir);
+    if (ptzPressed.size === 0) send(viscaPanTilt('stop'));
+  }
+  if (ZOOM_KEYS[e.key]) {
+    const dir = ZOOM_KEYS[e.key];
+    zoomPressed.delete(dir);
+    if (zoomPressed.size === 0) send(viscaZoom('stop'));
+  }
+});
+
+// ── Status ────────────────────────────────────────────────────────────────────
+
+function setStatus(msg) {
+  document.getElementById('status').textContent = msg;
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+document.getElementById('speedSlider').value = cfg.speed;
+document.getElementById('speedVal').textContent = cfg.speed;
+buildPresetButtons();
+</script>
+</body>
+</html>
